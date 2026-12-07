@@ -1,5 +1,8 @@
 const vscode = require("vscode");
 const { execFile } = require("child_process");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
 
 // Latest of: logon/reconnect (TerminalServices, readable without admin) and unlock 4801 (Security, needs admin).
 const SCRIPT = `
@@ -10,7 +13,23 @@ $latest = $t | Sort-Object TimeCreated -Descending | Select-Object -First 1
 if ($latest) { $latest.TimeCreated.ToUniversalTime().ToString('o') }
 `;
 
-function getLastUnlock() {
+// Written by install-unlock-task.ps1 on every unlock.
+const UNLOCK_FILE = path.join(
+  process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local"),
+  "unlock-timer",
+  "last-unlock.txt"
+);
+
+function readUnlockFile() {
+  try {
+    const ms = Date.parse(fs.readFileSync(UNLOCK_FILE, "utf8").trim());
+    return isNaN(ms) ? null : ms;
+  } catch {
+    return null;
+  }
+}
+
+function readEventLog() {
   return new Promise((resolve) => {
     execFile(
       "powershell.exe",
@@ -22,6 +41,13 @@ function getLastUnlock() {
       }
     );
   });
+}
+
+async function getLastUnlock() {
+  const fromFile = readUnlockFile();
+  const fromLog = await readEventLog();
+  const times = [fromFile, fromLog].filter((t) => t !== null);
+  return times.length ? Math.max(...times) : null;
 }
 
 const LIMIT_MS = 30 * 60000;
@@ -63,6 +89,17 @@ function activate(context) {
     vscode.commands.registerCommand("unlockTimer.refresh", refresh),
     vscode.window.onDidChangeWindowState((s) => s.focused && refresh())
   );
+
+  // Pick up new unlocks written by the scheduled task without waiting for focus.
+  const onFileChange = () => {
+    const ms = readUnlockFile();
+    if (ms !== null && ms !== since) {
+      since = ms;
+      render();
+    }
+  };
+  fs.watchFile(UNLOCK_FILE, { interval: 2000 }, onFileChange);
+  context.subscriptions.push({ dispose: () => fs.unwatchFile(UNLOCK_FILE, onFileChange) });
 
   const tick = setInterval(render, 30000);
   context.subscriptions.push({ dispose: () => clearInterval(tick) });
