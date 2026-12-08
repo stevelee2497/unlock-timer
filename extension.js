@@ -60,7 +60,12 @@ function format(ms) {
 }
 
 function activate(context) {
-  const item = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 0);
+  const item = vscode.window.createStatusBarItem(
+    "unlockTimer.status",
+    vscode.StatusBarAlignment.Left,
+    1000
+  );
+  item.name = "Unlock Timer";
   item.command = "unlockTimer.refresh";
   let since = null;
 
@@ -103,6 +108,7 @@ function activate(context) {
 
   const tick = setInterval(render, 30000);
   context.subscriptions.push({ dispose: () => clearInterval(tick) });
+  render();
   refresh();
 }
 
