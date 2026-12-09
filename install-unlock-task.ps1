@@ -16,8 +16,8 @@ New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 
 $cmd = "Set-Content -Path '$file' -Value ([DateTime]::UtcNow.ToString('o'))"
-$action = New-ScheduledTaskAction -Execute 'powershell.exe' `
-  -Argument "-NoProfile -NonInteractive -WindowStyle Hidden -Command `"$cmd`""
+$action = New-ScheduledTaskAction -Execute 'conhost.exe' `
+  -Argument "--headless powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command `"$cmd`""
 
 # StateChange 8 = SessionUnlock, 1 = ConsoleConnect (also covers logon via fast user switching)
 $class = Get-CimClass -ClassName MSFT_TaskSessionStateChangeTrigger -Namespace Root/Microsoft/Windows/TaskScheduler
